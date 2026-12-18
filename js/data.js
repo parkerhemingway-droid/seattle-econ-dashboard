@@ -1,7 +1,7 @@
 // Mock data — Seattle-localized where applicable, national where metro data unavailable.
 // Replace sparkline arrays with real API calls to wire up live data.
 
-const TODAY = '2026-12-17';
+const TODAY = '2026-12-18';
 
 // trend: total fractional change over the full series (e.g. +0.15 = +15% over count periods)
 // The last value will land approximately at base*(1+trend) before noise.
@@ -264,7 +264,7 @@ const HOUSING = {
     value: 88, unit: ' units', date: '2026-11-30',
     periodChange: -11, yoyChange: +50,
     release: 'Monthly — Seattle SDCI Issued Permits (city only)',
-    sparkline: [2,13,25,7,10,28,16,43,24,12,33,38,79,82,68,130,128,95,116,124,110,114,99,88],
+    sparkline: [2,13,25,7,10,28,14,43,24,12,33,38,79,82,68,130,128,95,116,124,110,114,99,88],
     category: 'Construction',
     local: true,
   },
