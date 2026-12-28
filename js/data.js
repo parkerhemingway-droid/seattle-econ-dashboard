@@ -282,7 +282,7 @@ const HOUSING = {
     value: 7, unit: ' units', date: '2026-11-30',
     periodChange: -4, yoyChange: -5,
     release: 'Monthly — Seattle SDCI Issued Permits (city only)',
-    sparkline: [6,1,5,0,13,5,10,21,32,18,29,12,22,8,11,38,26,29,22,8,15,13,11,7],
+    sparkline: [6,1,5,0,13,5,5,21,32,18,29,12,22,8,11,38,26,29,22,8,15,13,11,7],
     category: 'Construction',
     local: true,
   },
