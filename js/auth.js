@@ -3,7 +3,7 @@
 // anyone who views source can find the hash. Suitable for shared-link privacy.
 
 const AUTH = (() => {
-  const HASH = '37a138b52b97c182b4a6ceb115fb870a68d574e6a6fe5fe0bea56f5ddac51fb1';
+  const HASH = '7ec029617eb4e9cbbf4a53985fb94c60c2b906c9c52531c10009b1b3ea327bc5';
   const KEY  = 'sea_econ_auth';
 
   async function sha256(str) {
