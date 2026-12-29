@@ -38,8 +38,11 @@ function renderNewsletter() {
     <label class="luxury-hero-label">Agent<br><input id="nl-agent" type="search" placeholder="Search name or email…" style="${inputCss};width:240px"></label>
     <label class="luxury-hero-label">From<br><select id="nl-from" style="${inputCss}">${monthOpts(state.from)}</select></label>
     <label class="luxury-hero-label">To<br><select id="nl-to" style="${inputCss}">${monthOpts(state.to)}</select></label>
-    <span id="nl-note" style="font-size:0.72rem;color:var(--text-muted);padding-bottom:8px"></span>`;
+    <span id="nl-note" style="font-size:0.72rem;color:var(--text-muted);padding-bottom:8px"></span>
+    <button id="nl-pdf" class="btn-icon" style="margin-left:auto;padding:7px 14px" title="Opens a print view — choose “Save as PDF”">⬇ Download PDF</button>
+    <span id="nl-pdf-err" style="font-size:0.72rem;color:var(--red);padding-bottom:8px"></span>`;
   el.appendChild(bar);
+  let snapshot = null; // what the tab is showing right now; the PDF prints this
 
   const body = document.createElement('div');
   el.appendChild(body);
@@ -66,12 +69,27 @@ function renderNewsletter() {
     // Monthly roll-up (only months that have sends)
     const byMonth = new Map();
     rows.forEach(r => {
-      const m = byMonth.get(r.send_month) || { sends: 0, delivered: 0, opens: 0, clicks: 0 };
+      const m = byMonth.get(r.send_month) || { sends: 0, delivered: 0, opens: 0, clicks: 0, agentIds: new Set() };
       m.sends += r.num_email_blasts_sent || 0; m.delivered += r.emails_delivered || 0;
       m.opens += r.unique_opens || 0; m.clicks += r.unique_clicks || 0;
+      m.agentIds.add(r.agent_id);
       byMonth.set(r.send_month, m);
     });
     const mKeys = [...byMonth.keys()].sort();
+
+    // Per-agent roll-up over the selected range (feeds the PDF's agent table).
+    const byAgent = new Map();
+    rows.forEach(r => {
+      const a = byAgent.get(r.agent_id) || { name: r.agent_full_name, email: r.agent_email, sends: 0, months: 0, tracked: 0, delivered: 0, opens: 0, clicks: 0 };
+      a.sends += r.num_email_blasts_sent || 0; a.months += 1; a.tracked += r.num_sends_with_tracking || 0;
+      a.delivered += r.emails_delivered || 0; a.opens += r.unique_opens || 0; a.clicks += r.unique_clicks || 0;
+      byAgent.set(r.agent_id, a);
+    });
+    byMonth.forEach(m => { m.agents = m.agentIds.size; });
+    snapshot = {
+      generatedAt: D.generatedAt, from: state.from, to: state.to, agentQuery: state.agent.trim(),
+      tot, mKeys, byMonth, agents: [...byAgent.values()].sort((a, b) => b.sends - a.sends),
+    };
 
     body.innerHTML = '';
 
@@ -188,6 +206,13 @@ function renderNewsletter() {
     render();
     return wrap;
   }
+
+  bar.querySelector('#nl-pdf').addEventListener('click', () => {
+    const err = bar.querySelector('#nl-pdf-err');
+    err.textContent = '';
+    if (typeof newsletterPdf !== 'function' || !snapshot) { err.textContent = 'PDF export unavailable.'; return; }
+    if (!newsletterPdf(snapshot)) err.textContent = 'Popup blocked — allow popups for this site and try again.';
+  });
 
   let debounce;
   bar.querySelector('#nl-agent').addEventListener('input', e => { clearTimeout(debounce); debounce = setTimeout(() => { state.agent = e.target.value; draw(); }, 200); });
