@@ -6,7 +6,7 @@
 //
 // Input is the snapshot the tab is currently showing, so the PDF honours the
 // agent / month filters:
-//   { generatedAt, from, to, agentQuery, tot, mKeys, byMonth, agents }
+//   { generatedAt, from, to, agentQuery, regionQuery, regions, tot, mKeys, byMonth, agents }
 
 const NX_MARK = typeof AR_PDF_MARK === 'string' ? AR_PDF_MARK : '';
 
@@ -117,7 +117,24 @@ function nxDocument(s) {
   const { tot, mKeys, byMonth } = s;
   const labels = mKeys.map(nxMonth);
   const range = s.from === s.to ? nxMonth(s.from) : `${nxMonth(s.from)} &ndash; ${nxMonth(s.to)}`;
-  const filt = [range, s.agentQuery ? `Agent filter: &ldquo;${nxEsc(s.agentQuery)}&rdquo;` : 'All agents'].join(' &middot; ');
+  const filt = [range, s.agentQuery ? `Agent filter: &ldquo;${nxEsc(s.agentQuery)}&rdquo;` : 'All agents',
+    ...(s.regionQuery ? [`Region: ${nxEsc(s.regionQuery)}`] : [])].join(' &middot; ');
+
+  // Region table (only when the data carries regions). The stopgap export is
+  // blasts only (s.regionsBlastsOnly), so agent counts and rates are left out.
+  const bo = !!s.regionsBlastsOnly;
+  const regTotal = (s.regions || []).reduce((t, g) => t + g.sends, 0);
+  const regionRows = (s.regions || []).map((g, i) => bo
+    ? `<tr class="${i % 2 ? 'alt' : ''}"><td class="lab">${nxEsc(g.region)}</td><td>${nxInt(g.sends)}</td><td>${nxPct(regTotal ? g.sends / regTotal : null)}</td></tr>`
+    : `<tr class="${i % 2 ? 'alt' : ''}">
+    <td class="lab">${nxEsc(g.region)}</td><td>${nxInt(g.sends)}</td><td>${nxInt(g.agents)}</td><td>${nxInt(g.tracked)}</td>
+    <td>${nxInt(g.delivered)}</td><td>${nxPct(g.open_rate)}</td><td>${nxPct(g.click_rate, 2)}</td><td>${nxPct(g.ctor)}</td></tr>`).join('');
+  const regionSection = regionRows ? `<h2>By region</h2>
+${bo ? `<table><thead><tr><th class="lab">Region</th><th>Blasts</th><th>% of blasts</th></tr></thead><tbody>${regionRows}</tbody></table>
+<div class="note" style="margin-top:6px">Region is read from the email template title. Blasts by region for all agents; agent counts and rates per region are not included in this export.</div>`
+: `<table><thead><tr><th class="lab">Region</th><th>Blasts</th><th>Sending agents</th><th>Tracked sends</th>
+  <th>Delivered</th><th>Open rate</th><th>Click rate</th><th>CTOR</th></tr></thead><tbody>${regionRows}</tbody></table>
+<div class="note" style="margin-top:6px">Region is read from the email template title. An agent who sent several regions counts once in each, so Sending agents can add up to more than the total.</div>`}` : '';
 
   const tiles = [
     ['Email Blasts Sent', nxInt(tot.sends), `${nxInt(tot.tracked)} with tracking`],
@@ -149,6 +166,28 @@ function nxDocument(s) {
       <td>${nxPct(nxRatio(m.clicks, m.delivered), 2)}</td><td>${nxPct(nxRatio(m.clicks, m.opens))}</td></tr>`;
   }).join('');
 
+  // Month comparison (month A vs month B for the current agent/region filters)
+  let compareSection = '';
+  if (s.compare) {
+    const c = s.compare, la = nxMonth(c.a), lb = nxMonth(c.b);
+    const dc = (a, b) => { const d = b - a; return `${d > 0 ? '+' : ''}${nxInt(d)}${a ? ` (${d > 0 ? '+' : ''}${(d / a * 100).toFixed(0)}%)` : ''}`; };
+    const dr = (a, b, dec = 1) => (a == null || b == null) ? '&mdash;' : `${b - a > 0 ? '+' : ''}${((b - a) * 100).toFixed(dec)} pts`;
+    const kp = [['Email blasts sent', 'sends', nxInt, dc], ['Sending agents', 'agents', nxInt, dc], ['Emails delivered', 'delivered', nxInt, dc],
+      ['Open rate', 'open_rate', v => nxPct(v), dr], ['Click rate', 'click_rate', v => nxPct(v, 2), (a, b) => dr(a, b, 2)],
+      ['Click-to-open', 'ctor', v => nxPct(v), dr]];
+    const kRows = kp.map(([h, k, f, d], i) => `<tr class="${i % 2 ? 'alt' : ''}"><td class="lab">${h}</td><td>${f(c.ta[k])}</td><td>${f(c.tb[k])}</td><td>${d(c.ta[k], c.tb[k])}</td></tr>`).join('');
+    const hasAg = (c.regions || []).some(r => r.aa != null);
+    const rRows = (c.regions || []).map((r, i) => `<tr class="${i % 2 ? 'alt' : ''}"><td class="lab">${nxEsc(r.region)}</td><td>${nxInt(r.sa)}</td><td>${nxInt(r.sb)}</td><td>${dc(r.sa, r.sb)}</td>${
+      hasAg ? `<td>${nxInt(r.aa)}</td><td>${nxInt(r.ab)}</td><td>${dc(r.aa, r.ab)}</td>` : ''}</tr>`).join('');
+    const mRows = c.movers.map((r, i) => `<tr class="${i % 2 ? 'alt' : ''}"><td class="lab">${nxEsc(r.name)}</td><td class="lab">${nxEsc(r.status)}</td>
+      <td>${nxInt(r.a)}</td><td>${nxInt(r.b)}</td><td>${dc(r.a, r.b)}</td></tr>`).join('');
+    compareSection = `<h2>Month comparison: ${lb} vs ${la}</h2>
+<table><thead><tr><th class="lab">Metric</th><th>${la}</th><th>${lb}</th><th>Change</th></tr></thead><tbody>${kRows}</tbody></table>
+<div class="note" style="margin:6px 0 10px">${nxInt(c.nBoth)} agents sent in both months, ${nxInt(c.nNew)} only in ${lb}, ${nxInt(c.nStop)} only in ${la}. Follows the agent and region filters.</div>
+${rRows ? `<table><thead><tr><th class="lab">Region</th><th>Blasts ${la}</th><th>Blasts ${lb}</th><th>Change</th>${hasAg ? `<th>Agents ${la}</th><th>Agents ${lb}</th><th>Change</th>` : ''}</tr></thead><tbody>${rRows}</tbody></table>` : ''}
+${mRows ? `<h2>Biggest agent changes</h2><table><thead><tr><th class="lab">Agent</th><th class="lab">Status</th><th>${la}</th><th>${lb}</th><th>Change</th></tr></thead><tbody>${mRows}</tbody></table>` : ''}`;
+  }
+
   const shown = Math.min(25, s.agents.length);
   return `<!doctype html><html><head><meta charset="utf-8">
 <title>Newsletter Blasts - ${range.replace(/&ndash;/g, "to")}</title><style>${NX_CSS}</style></head><body>
@@ -168,6 +207,10 @@ function nxDocument(s) {
   <div class="chart"><div class="t">Email blasts sent per month</div>${bars}</div>
   <div class="chart"><div class="t">Open, click &amp; click-to-open rate</div>${lines}</div>
 </div>
+
+${regionSection}
+
+${compareSection}
 
 <h2>Top agents by blasts sent${s.agents.length > shown ? ` (top ${shown} of ${nxInt(s.agents.length)})` : ''}</h2>
 <table><thead><tr><th class="lab">Agent</th><th class="lab">Email</th><th>Blasts</th><th>Active months</th>
