@@ -170,7 +170,7 @@ ${bo ? `<table><thead><tr><th class="lab">Region</th><th>Blasts</th><th>% of bla
   let compareSection = '';
   if (s.compare) {
     const c = s.compare, la = nxMonth(c.a), lb = nxMonth(c.b);
-    const dc = (a, b) => { const d = b - a; return `${d > 0 ? '+' : ''}${nxInt(d)}${a ? ` (${d > 0 ? '+' : ''}${(d / a * 100).toFixed(0)}%)` : ''}`; };
+    const dc = (a, b) => { if (a == null || b == null) return '&mdash;'; const d = b - a; return `${d > 0 ? '+' : ''}${nxInt(d)}${a ? ` (${d > 0 ? '+' : ''}${(d / a * 100).toFixed(0)}%)` : ''}`; };
     const dr = (a, b, dec = 1) => (a == null || b == null) ? '&mdash;' : `${b - a > 0 ? '+' : ''}${((b - a) * 100).toFixed(dec)} pts`;
     const kp = [['Email blasts sent', 'sends', nxInt, dc], ['Sending agents', 'agents', nxInt, dc], ['Emails delivered', 'delivered', nxInt, dc],
       ['Open rate', 'open_rate', v => nxPct(v), dr], ['Click rate', 'click_rate', v => nxPct(v, 2), (a, b) => dr(a, b, 2)],
@@ -183,7 +183,7 @@ ${bo ? `<table><thead><tr><th class="lab">Region</th><th>Blasts</th><th>% of bla
       <td>${nxInt(r.a)}</td><td>${nxInt(r.b)}</td><td>${dc(r.a, r.b)}</td></tr>`).join('');
     compareSection = `<h2>Month comparison: ${lb} vs ${la}</h2>
 <table><thead><tr><th class="lab">Metric</th><th>${la}</th><th>${lb}</th><th>Change</th></tr></thead><tbody>${kRows}</tbody></table>
-<div class="note" style="margin:6px 0 10px">${nxInt(c.nBoth)} agents sent in both months, ${nxInt(c.nNew)} only in ${lb}, ${nxInt(c.nStop)} only in ${la}. Follows the agent and region filters.</div>
+<div class="note" style="margin:6px 0 10px">${c.agentsUnavailable ? 'Agents and rates are not available by region in this export, so only blasts are shown. ' : `${nxInt(c.nBoth)} agents sent in both months, ${nxInt(c.nNew)} only in ${lb}, ${nxInt(c.nStop)} only in ${la}. `}Follows the agent and region filters.</div>
 ${rRows ? `<table><thead><tr><th class="lab">Region</th><th>Blasts ${la}</th><th>Blasts ${lb}</th><th>Change</th>${hasAg ? `<th>Agents ${la}</th><th>Agents ${lb}</th><th>Change</th>` : ''}</tr></thead><tbody>${rRows}</tbody></table>` : ''}
 ${mRows ? `<h2>Biggest agent changes</h2><table><thead><tr><th class="lab">Agent</th><th class="lab">Status</th><th>${la}</th><th>${lb}</th><th>Change</th></tr></thead><tbody>${mRows}</tbody></table>` : ''}`;
   }
@@ -212,10 +212,11 @@ ${regionSection}
 
 ${compareSection}
 
-<h2>Top agents by blasts sent${s.agents.length > shown ? ` (top ${shown} of ${nxInt(s.agents.length)})` : ''}</h2>
+${s.agentsUnavailable ? '' : `<h2>Top agents by blasts sent${s.agents.length > shown ? ` (top ${shown} of ${nxInt(s.agents.length)})` : ''}</h2>
 <table><thead><tr><th class="lab">Agent</th><th class="lab">Email</th><th>Blasts</th><th>Active months</th>
   <th>Tracked sends</th><th>Delivered</th><th>Open rate</th><th>Click rate</th><th>CTOR</th></tr></thead>
   <tbody>${agentRows || '<tr><td class="lab" colspan="9">No sends in range</td></tr>'}</tbody></table>
+`}
 
 <h2>Month by month</h2>
 <table><thead><tr><th class="lab">Month</th><th>Blasts</th><th>Agents</th><th>Delivered</th>

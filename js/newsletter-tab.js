@@ -41,8 +41,12 @@ function renderNewsletter() {
   const regionTotals = new Map();
   if (RB) RB.forEach(r => regionTotals.set(r.region, (regionTotals.get(r.region) || 0) + r.blasts));
   else D.newsletter_metrics.forEach(r => regionTotals.set(regionOf(r), (regionTotals.get(regionOf(r)) || 0) + (r.num_email_blasts_sent || 0)));
+  // On the blasts-only stopgap a selected region can filter blasts, but agents,
+  // delivery and rates have no region, so those show "—" instead of all-region numbers.
+  const regionBlind = () => blastsOnly && !!state.region;
+  const regionBlasts = m => RB.reduce((t, r) => t + (r.region === state.region && r.send_month === m ? r.blasts : 0), 0);
   const regions = [...regionTotals.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
-  const REGION_COLORS = ['#4f8ef7', '#34d399', '#fbbf24', '#FF7043', '#a78bfa', '#22d3ee', '#94a3b8'];
+  const REGION_COLORS = ['#4f8ef7', '#34d399', '#fbbf24', '#FF7043', '#a78bfa', '#22d3ee', '#f472b6', '#94a3b8'];
   const regionColor = name => REGION_COLORS[Math.max(0, regions.indexOf(name)) % REGION_COLORS.length];
 
   // ── Filters ──
@@ -54,7 +58,7 @@ function renderNewsletter() {
     <label class="luxury-hero-label">Agent<br><input id="nl-agent" type="search" placeholder="Search name or email…" style="${inputCss};width:240px"></label>
     <label class="luxury-hero-label">From<br><select id="nl-from" style="${inputCss}">${monthOpts(state.from)}</select></label>
     <label class="luxury-hero-label">To<br><select id="nl-to" style="${inputCss}">${monthOpts(state.to)}</select></label>
-    ${hasRegion ? `<label class="luxury-hero-label">Region<br><select id="nl-region" style="${inputCss}"><option value="">All regions</option>${regions.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select></label>` : ''}
+    ${(hasRegion || blastsOnly) ? `<label class="luxury-hero-label">Region<br><select id="nl-region" style="${inputCss}"><option value="">All regions</option>${regions.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select></label>` : ''}
     <span id="nl-note" style="font-size:0.72rem;color:var(--text-muted);padding-bottom:8px"></span>
     <button id="nl-pdf" class="btn-icon" style="margin-left:auto;padding:7px 14px" title="Opens a print view — choose “Save as PDF”">⬇ Download PDF</button>
     <span id="nl-pdf-err" style="font-size:0.72rem;color:var(--red);padding-bottom:8px"></span>`;
@@ -67,6 +71,7 @@ function renderNewsletter() {
   // Month A vs Month B, for whatever the agent + region filters currently select.
   function drawCompare() {
     const agg = m => {
+      if (regionBlind()) return { t: { sends: regionBlasts(m), agents: null, delivered: null, open_rate: null, click_rate: null, ctor: null }, ag: new Map(), rg: new Map() };
       const t = { sends: 0, tracked: 0, delivered: 0, opens: 0, clicks: 0 }, ag = new Map(), rg = new Map();
       scoped.forEach(r => {
         if (r.send_month !== m) return;
@@ -84,7 +89,7 @@ function renderNewsletter() {
     const A = agg(cmp.a), B = agg(cmp.b);
     const la = monthLabel(cmp.a), lb = monthLabel(cmp.b);
     const col = d => d > 0 ? '#34d399' : d < 0 ? 'var(--red)' : 'var(--text-muted)';
-    const dCount = (a, b) => { const d = b - a; return `<span style="color:${col(d)}">${d > 0 ? '+' : ''}${int(d)}${a ? ` (${d > 0 ? '+' : ''}${(d / a * 100).toFixed(0)}%)` : ''}</span>`; };
+    const dCount = (a, b) => { if (a == null || b == null) return '—'; const d = b - a; return `<span style="color:${col(d)}">${d > 0 ? '+' : ''}${int(d)}${a ? ` (${d > 0 ? '+' : ''}${(d / a * 100).toFixed(0)}%)` : ''}</span>`; };
     const dRate = (a, b, dec = 1) => { if (a == null || b == null) return '—'; const d = (b - a) * 100; return `<span style="color:${col(d)}">${d > 0 ? '+' : ''}${d.toFixed(dec)} pts</span>`; };
 
     const kpis = [
@@ -107,11 +112,12 @@ function renderNewsletter() {
     const nNew = agentRows.filter(r => !r.a).length;
     const nStop = agentRows.filter(r => !r.b).length;
     const nBoth = agentRows.length - nNew - nStop;
+    const blind = regionBlind();
 
     let regionTable = '', regionRows = [];
     if (blastsOnly) {
       // Blasts only, all agents (the stopgap export has no agent detail).
-      const tot = m => { const o = new Map(); RB.forEach(r => { if (r.send_month === m) o.set(r.region, (o.get(r.region) || 0) + r.blasts); }); return o; };
+      const tot = m => { const o = new Map(); RB.forEach(r => { if (r.send_month === m && (!state.region || r.region === state.region)) o.set(r.region, (o.get(r.region) || 0) + r.blasts); }); return o; };
       const ra = tot(cmp.a), rb = tot(cmp.b);
       regionRows = [...new Set([...ra.keys(), ...rb.keys()])].map(g => ({ region: g, sa: ra.get(g) || 0, sb: rb.get(g) || 0 }))
         .sort((p, q) => (q.sa + q.sb) - (p.sa + p.sb));
@@ -130,13 +136,13 @@ function renderNewsletter() {
     }
 
     const monthOpts = sel => months.map(m => `<option value="${m}"${m === sel ? ' selected' : ''}>${monthLabel(m)}</option>`).join('');
-    cmpWrap.innerHTML = `<div class="subsection-title" style="margin-top:28px">Month Comparison <span style="font-weight:400;color:var(--text-muted);font-size:0.75rem">· follows the agent${hasRegion ? ' and region' : ''} filters, not the From/To range</span></div>
+    cmpWrap.innerHTML = `<div class="subsection-title" style="margin-top:28px">Month Comparison <span style="font-weight:400;color:var(--text-muted);font-size:0.75rem">· follows the agent${(hasRegion || blastsOnly) ? ' and region' : ''} filters, not the From/To range</span></div>
       <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:0 0 12px">
         <label class="luxury-hero-label">Compare<br><select id="nl-cmp-a" style="${inputCss}">${monthOpts(cmp.a)}</select></label>
         <label class="luxury-hero-label">against<br><select id="nl-cmp-b" style="${inputCss}">${monthOpts(cmp.b)}</select></label>
-        <span style="font-size:0.75rem;color:var(--text-muted);padding-bottom:8px">${esc(lb)} vs ${esc(la)} · ${int(nBoth)} agents sent in both, ${int(nNew)} only in ${esc(lb)}, ${int(nStop)} only in ${esc(la)}</span>
+        <span style="font-size:0.75rem;color:var(--text-muted);padding-bottom:8px">${esc(lb)} vs ${esc(la)}${blind ? ' · agents and rates are not available by region until the agent-level refresh' : ` · ${int(nBoth)} agents sent in both, ${int(nNew)} only in ${esc(lb)}, ${int(nStop)} only in ${esc(la)}`}</span>
       </div>${kpiTable}${regionTable}<div id="nl-cmp-agents"></div>`;
-    cmpWrap.querySelector('#nl-cmp-agents').appendChild(sortableTable(`Agent Changes (${la} → ${lb})`, agentRows, [
+    if (!blind) cmpWrap.querySelector('#nl-cmp-agents').appendChild(sortableTable(`Agent Changes (${la} → ${lb})`, agentRows, [
       { k: 'name', h: 'Agent', f: esc }, { k: 'email', h: 'Email', f: esc },
       { k: 'a', h: `Blasts ${la}`, f: int, n: 1 }, { k: 'b', h: `Blasts ${lb}`, f: int, n: 1 },
       { k: 'delta', h: 'Change', f: (v, r) => dCount(r.a, r.b), n: 1 }, { k: 'status', h: 'Status', f: esc },
@@ -145,7 +151,7 @@ function renderNewsletter() {
     cmpWrap.querySelector('#nl-cmp-b').onchange = e => { cmp.b = e.target.value; drawCompare(); };
 
     if (snapshot) snapshot.compare = {
-      a: cmp.a, b: cmp.b, ta: A.t, tb: B.t, regions: regionRows, nBoth, nNew, nStop,
+      a: cmp.a, b: cmp.b, ta: A.t, tb: B.t, regions: regionRows, nBoth, nNew, nStop, agentsUnavailable: blind,
       movers: agentRows.sort((p, q) => q.abs - p.abs).slice(0, 15),
     };
   }
@@ -164,8 +170,10 @@ function renderNewsletter() {
     // Agent + region filters only (no month range): feeds the month comparison,
     // which has its own two month pickers.
     scoped = D.newsletter_metrics.filter(r => matchAgent(r.agent_full_name, r.agent_email) &&
-      (!state.region || regionOf(r) === state.region));
-    const rows = scoped.filter(r => r.send_month >= state.from && r.send_month <= state.to);
+      (!state.region || blastsOnly || regionOf(r) === state.region));
+    const blind = regionBlind();
+    // Blasts-only data can't say which agents sent a region, so no agent rows then.
+    const rows = blind ? [] : scoped.filter(r => r.send_month >= state.from && r.send_month <= state.to);
     // Agent summary: rolled up from the same agent-month rows, so it follows both
     // filters. Over the full range it matches the all-time summary query, whose
     // exact first/last send timestamps we reuse; for a narrower range the data
@@ -213,6 +221,16 @@ function renderNewsletter() {
       m.agentIds.add(r.agent_id);
       byMonth.set(r.send_month, m);
     });
+    if (blind) {
+      // Only blasts are known for a region: no agents, delivery or rates.
+      RB.forEach(r => {
+        if (r.region !== state.region || r.send_month < state.from || r.send_month > state.to) return;
+        const m = byMonth.get(r.send_month) || { sends: 0, delivered: null, opens: null, clicks: null, agentIds: new Set() };
+        m.sends += r.blasts; byMonth.set(r.send_month, m);
+      });
+      tot.sends = [...byMonth.values()].reduce((t, m) => t + m.sends, 0);
+      tot.tracked = null; tot.delivered = null; tot.opens = null; tot.clicks = null; tot.agents = null;
+    }
     const mKeys = [...byMonth.keys()].sort();
 
     // Per-agent roll-up over the selected range (feeds the PDF's agent table).
@@ -223,7 +241,7 @@ function renderNewsletter() {
       a.delivered += r.emails_delivered || 0; a.opens += r.unique_opens || 0; a.clicks += r.unique_clicks || 0;
       byAgent.set(r.agent_id, a);
     });
-    byMonth.forEach(m => { m.agents = m.agentIds.size; });
+    byMonth.forEach(m => { m.agents = blind ? null : m.agentIds.size; });
 
     // Region roll-ups. "Sending agents" is distinct agents per region, so an
     // agent who sent both Snohomish and Seattle counts once in each.
@@ -246,7 +264,7 @@ function renderNewsletter() {
       // Rows carry no region here, so drop the all-"No Region" roll-up built above.
       byRegion.clear(); byMonthRegion.clear(); byAgentRegion.clear();
       RB.forEach(r => {
-        if (r.send_month < state.from || r.send_month > state.to) return;
+        if (r.send_month < state.from || r.send_month > state.to || (state.region && r.region !== state.region)) return;
         const g = byRegion.get(r.region) || { region: r.region, sends: 0, tracked: 0, delivered: 0, opens: 0, clicks: 0, agentIds: new Set() };
         g.sends += r.blasts; byRegion.set(r.region, g);
         const mr = byMonthRegion.get(r.send_month) || new Map();
@@ -259,7 +277,7 @@ function renderNewsletter() {
 
     snapshot = {
       generatedAt: D.generatedAt, from: state.from, to: state.to, agentQuery: state.agent.trim(),
-      regionQuery: state.region, regions: (hasRegion || blastsOnly) ? regionRows : [], regionsBlastsOnly: blastsOnly,
+      regionQuery: state.region, agentsUnavailable: blind, regions: (hasRegion || blastsOnly) ? regionRows : [], regionsBlastsOnly: blastsOnly,
       tot, mKeys, byMonth, agents: [...byAgent.values()].map(a => ({ ...a, months: a.months.size })).sort((a, b) => b.sends - a.sends),
     };
 
@@ -269,8 +287,8 @@ function renderNewsletter() {
     const hero = document.createElement('div');
     hero.className = 'luxury-hero';
     hero.innerHTML = [
-      { label: 'Email Blasts Sent', value: int(tot.sends), sub: `${int(tot.tracked)} with tracking` },
-      { label: 'Sending Agents', value: int(tot.agents), sub: 'distinct agents' },
+      { label: 'Email Blasts Sent', value: int(tot.sends), sub: blind ? 'selected region' : `${int(tot.tracked)} with tracking` },
+      { label: 'Sending Agents', value: int(tot.agents), sub: blind ? 'needs agent-level refresh' : 'distinct agents' },
       { label: 'Emails Delivered', value: int(tot.delivered), sub: 'tracked sends' },
       { label: 'Open Rate', value: pct(ratio(tot.opens, tot.delivered)), sub: 'inflated by Apple MPP' },
       { label: 'Click Rate', value: pct(ratio(tot.clicks, tot.delivered), 2), sub: 'clicks / delivered' },
@@ -281,7 +299,7 @@ function renderNewsletter() {
 
     const note = document.createElement('div');
     note.style.cssText = 'font-size:0.75rem;color:var(--text-muted);margin:-4px 0 4px';
-    note.textContent = 'Opens and clicks come from email-tracking events matched to each send (~81% of sends have tracking), so rates cover tracked sends only.';
+    note.textContent = blind ? `Showing blasts for ${state.region} only${state.agent.trim() ? ' (the Agent search does not apply to region data)' : ''}. Agents, delivery and open/click rates by region need the agent-level data refresh.` : 'Opens and clicks come from email-tracking events matched to each send (~81% of sends have tracking), so rates cover tracked sends only.';
     body.appendChild(note);
 
     // Charts
@@ -357,7 +375,7 @@ function renderNewsletter() {
         const blastTotal = regionRows.reduce((t, g) => t + g.sends, 0);
         const n = document.createElement('div');
         n.style.cssText = 'font-size:0.75rem;color:var(--text-muted);margin:0 0 4px';
-        n.textContent = 'Blasts by region only, for all agents. The Agent and Region filters, agent counts and open/click rates per region need the agent-level data refresh.';
+        n.textContent = 'Blasts by region only, for all agents' + (state.agent.trim() ? ' (the Agent search does not apply here)' : '') + '. Agent counts and open/click rates per region need the agent-level data refresh.';
         body.appendChild(n);
         body.appendChild(sortableTable('Region Summary', regionRows.map(g => ({ region: g.region, sends: g.sends, share: blastTotal ? g.sends / blastTotal : null })), [
           { k: 'region', h: 'Region', f: esc }, { k: 'sends', h: 'Blasts Sent', f: int, n: 1 }, { k: 'share', h: '% of Blasts', f: v => pct(v), n: 1 },
@@ -391,7 +409,7 @@ function renderNewsletter() {
       { k: 'first_sent_at', h: 'First Sent', f: (v, r) => r._exact ? dayLabel(v) : monthLabel(String(v).slice(0, 10)) },
       { k: 'last_sent_at', h: 'Last Sent', f: (v, r) => r._exact ? dayLabel(v) : monthLabel(String(v).slice(0, 10)) },
     ], 'total_email_blasts_sent', 25, fullRange ? 'All-time totals per agent.' : 'First/Last Sent are by month for a partial range.');
-    body.appendChild(t1);
+    if (!blind) body.appendChild(t1);
 
     const detail = rows.map(r => ({ ...r,
       open_rate: ratio(r.unique_opens, r.emails_delivered), click_rate: ratio(r.unique_clicks, r.emails_delivered),
@@ -403,9 +421,9 @@ function renderNewsletter() {
       { k: 'open_rate', h: 'Open Rate', f: v => pct(v), n: 1 }, { k: 'unique_clicks', h: 'Clicks', f: int, n: 1 },
       { k: 'click_rate', h: 'Click Rate', f: v => pct(v, 2), n: 1 }, { k: 'ctor', h: 'CTOR', f: v => pct(v), n: 1 },
     ], 'send_month', 25);
-    body.appendChild(t2);
+    if (!blind) body.appendChild(t2);
 
-    document.getElementById('nl-note').textContent = `${int(rows.length)} agent-months · ${int(summary.length)} agents`;
+    document.getElementById('nl-note').textContent = blind ? '' : `${int(rows.length)} agent-months · ${int(summary.length)} agents`;
   }
 
   // Sortable, paged table. `sortKey` is the default (descending) sort.
