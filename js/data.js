@@ -1,7 +1,7 @@
 // Mock data — Seattle-localized where applicable, national where metro data unavailable.
 // Replace sparkline arrays with real API calls to wire up live data.
 
-const TODAY = '2026-12-30';
+const TODAY = '2026-12-31';
 
 // trend: total fractional change over the full series (e.g. +0.15 = +15% over count periods)
 // The last value will land approximately at base*(1+trend) before noise.
@@ -262,9 +262,9 @@ const HOUSING = {
   seaPermitsSF: {
     id: 'seaPermitsSF', name: 'Seattle Single Family Permits', section: 'housing',
     value: 88, unit: ' units', date: '2026-11-30',
-    periodChange: -11, yoyChange: +49,
+    periodChange: -11, yoyChange: +50,
     release: 'Monthly — Seattle SDCI Issued Permits (city only)',
-    sparkline: [2,13,25,7,10,28,13,43,24,12,29,39,79,78,70,133,133,100,117,124,110,114,99,88],
+    sparkline: [2,13,25,7,10,28,13,41,24,12,29,38,79,78,70,133,133,100,117,124,110,114,99,88],
     category: 'Construction',
     local: true,
   },
@@ -282,7 +282,7 @@ const HOUSING = {
     value: 7, unit: ' units', date: '2026-11-30',
     periodChange: -4, yoyChange: -5,
     release: 'Monthly — Seattle SDCI Issued Permits (city only)',
-    sparkline: [6,1,5,0,13,5,5,21,32,19,26,12,23,8,11,38,26,29,23,8,15,13,11,7],
+    sparkline: [6,1,5,0,13,5,10,21,32,19,26,12,23,8,11,38,26,29,23,8,15,13,11,7],
     category: 'Construction',
     local: true,
   },
