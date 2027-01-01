@@ -1,7 +1,7 @@
 // Mock data — Seattle-localized where applicable, national where metro data unavailable.
 // Replace sparkline arrays with real API calls to wire up live data.
 
-const TODAY = '2026-12-31';
+const TODAY = '2027-01-01';
 
 // trend: total fractional change over the full series (e.g. +0.15 = +15% over count periods)
 // The last value will land approximately at base*(1+trend) before noise.
@@ -261,28 +261,28 @@ const HOUSING = {
   },
   seaPermitsSF: {
     id: 'seaPermitsSF', name: 'Seattle Single Family Permits', section: 'housing',
-    value: 88, unit: ' units', date: '2026-11-30',
-    periodChange: -11, yoyChange: +50,
+    value: 67, unit: ' units', date: '2026-12-31',
+    periodChange: -21, yoyChange: -12,
     release: 'Monthly — Seattle SDCI Issued Permits (city only)',
-    sparkline: [2,13,25,7,10,28,13,41,24,12,29,38,79,78,70,133,133,100,117,124,110,114,99,88],
+    sparkline: [13,25,7,10,28,13,41,24,12,29,38,79,78,70,133,133,100,117,124,110,114,99,88,67],
     category: 'Construction',
     local: true,
   },
   seaPermitsMF: {
     id: 'seaPermitsMF', name: 'Seattle Multifamily Permits', section: 'housing',
-    value: 110, unit: ' units', date: '2026-11-30',
-    periodChange: -32, yoyChange: -112,
+    value: 121, unit: ' units', date: '2026-12-31',
+    periodChange: +11, yoyChange: -863,
     release: 'Monthly — Seattle SDCI Issued Permits (city only)',
-    sparkline: [244,204,60,12,215,29,0,131,26,233,1090,222,984,62,135,161,19,169,108,55,122,26,142,110],
+    sparkline: [204,60,12,215,29,0,131,26,233,1090,222,984,62,135,161,19,169,108,55,122,26,142,110,121],
     category: 'Construction',
     local: true,
   },
   seaPermitsDADU: {
     id: 'seaPermitsDADU', name: 'Seattle DADU Permits', section: 'housing',
-    value: 7, unit: ' units', date: '2026-11-30',
-    periodChange: -4, yoyChange: -5,
+    value: 0, unit: ' units', date: '2026-12-31',
+    periodChange: -7, yoyChange: -20,
     release: 'Monthly — Seattle SDCI Issued Permits (city only)',
-    sparkline: [6,1,5,0,13,5,10,21,32,19,26,12,23,8,11,38,26,29,23,8,15,13,11,7],
+    sparkline: [1,5,0,13,5,10,21,32,19,26,12,20,8,11,38,26,29,23,8,15,13,11,7,0],
     category: 'Construction',
     local: true,
   },
@@ -1238,5 +1238,5 @@ const TODAY_SUMMARY_CONTEXT = {
     { name: 'Initial Claims', value: '—', change: '—' },
     { name: 'Fed Funds', value: '—', change: 'Unchanged; Sep cut probability elevated' },
   ],
-  narrative: `Seattle's housing market continues to show signs of normalization heading into December 2026. Active inventory has climbed to 3,241 homes — the highest since early 2019 — giving buyers meaningfully more choice than the historic lows of 2021–2022. Despite rising supply, the median sale price held firm at $875K (+4.5% YoY), supported by resilient local employment in aerospace and healthcare. Mortgage rates stand at 6.82%, a modest tailwind for affordability. Nationally, inflation is at 2.9% YoY with the Fed funds rate at —. The labor market shows U-3 unemployment at 4.1% with initial claims at 222K.`
+  narrative: `Seattle's housing market continues to show signs of normalization heading into January 2027. Active inventory has climbed to 3,241 homes — the highest since early 2019 — giving buyers meaningfully more choice than the historic lows of 2021–2022. Despite rising supply, the median sale price held firm at $875K (+4.5% YoY), supported by resilient local employment in aerospace and healthcare. Mortgage rates stand at 6.82%, a modest tailwind for affordability. Nationally, inflation is at 2.9% YoY with the Fed funds rate at —. The labor market shows U-3 unemployment at 4.1% with initial claims at 222K.`
 };
